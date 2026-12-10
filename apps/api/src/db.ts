@@ -1,7 +1,20 @@
 import mongoose from "mongoose";
 import { env } from "./config/env.js";
 
+const RETRY_DELAY_MS = 5_000;
+
 export async function connectDb(): Promise<void> {
-  await mongoose.connect(env.MONGODB_URI);
-  console.log("MongoDB conectado");
+  for (let attempt = 1; ; attempt++) {
+    try {
+      await mongoose.connect(env.MONGODB_URI, { serverSelectionTimeoutMS: 5_000 });
+      console.log("MongoDB conectado");
+      return;
+    } catch (err) {
+      const detail = err instanceof Error ? err.message : String(err);
+      console.error(
+        `No se pudo conectar a MongoDB (intento ${attempt}): ${detail}. Reintentando en ${RETRY_DELAY_MS / 1000}s...`,
+      );
+      await new Promise((resolve) => setTimeout(resolve, RETRY_DELAY_MS));
+    }
+  }
 }
